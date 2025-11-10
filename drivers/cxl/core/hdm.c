@@ -1104,6 +1104,13 @@ static int init_hdm_decoder(struct cxl_port *port, struct cxl_decoder *cxld,
 
 	/* decoders are enabled if committed */
 	if (committed) {
+		if (cxled && cxled->cxld.target_type == CXL_DECODER_DEVMEM) {
+			dev_warn(&port->dev,
+				 "decoder%d.%d: DEVMEM decoder committed by firmware. Unsupported\n",
+				 port->id, cxld->id);
+			kfree(cxled);
+			return -ENXIO;
+		}
 		cxld->flags |= CXL_DECODER_F_ENABLE;
 		if (ctrl & CXL_HDM_DECODER0_CTRL_LOCK)
 			cxld->flags |= CXL_DECODER_F_LOCK;
