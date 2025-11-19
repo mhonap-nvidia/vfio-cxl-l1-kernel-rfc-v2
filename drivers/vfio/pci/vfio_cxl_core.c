@@ -247,8 +247,6 @@ int vfio_cxl_core_enable(struct vfio_cxl_core_device *cxl,
 	if (!dvsec)
 		return -ENODEV;
 
-	cxl->dvsec = dvsec;
-
 	cxl_core = devm_cxl_dev_state_create(&pdev->dev, CXL_DEVTYPE_DEVMEM,
 					     pdev->dev.id, dvsec, struct vfio_cxl,
 					     cxlds, false);
@@ -257,9 +255,12 @@ int vfio_cxl_core_enable(struct vfio_cxl_core_device *cxl,
 		return -ENOMEM;
 	}
 
+	cxl->dvsec = dvsec;
+	cxl->cxl_core = cxl_core;
+
 	ret = find_comp_regs(cxl);
 	if (ret)
-		return -ENODEV;
+		return ret;
 
 	ret = setup_virt_regs(cxl);
 	if (ret)
