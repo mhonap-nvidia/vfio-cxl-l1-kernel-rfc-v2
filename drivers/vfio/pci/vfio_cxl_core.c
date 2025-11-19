@@ -81,10 +81,15 @@ static void disable_cxl(struct vfio_cxl_core_device *cxl)
 {
 	struct vfio_cxl *cxl_core = cxl->cxl_core;
 
-	WARN_ON(cxl_core->region.region);
-
 	if (!cxl->hdm_count)
 		return;
+
+	if (cxl_core->region.precommitted) {
+		kfree(cxl_core->region.region);
+		cxl_core->region.region = NULL;
+	}
+
+	WARN_ON(cxl_core->region.region);
 
 	if (cxl_core->cxled) {
 		cxl_decoder_detach(NULL, cxl_core->cxled, 0, DETACH_INVALIDATE);
@@ -93,6 +98,24 @@ static void disable_cxl(struct vfio_cxl_core_device *cxl)
 
 	if (cxl_core->cxlrd)
 		cxl_put_root_decoder(cxl_core->cxlrd);
+}
+
+static void discover_precommitted_region(struct vfio_cxl_core_device *cxl)
+{
+	struct cxl_region **cxlrs = NULL;
+	struct vfio_cxl *cxl_core = cxl->cxl_core;
+	int num, ret;
+
+	ret = cxl_get_committed_regions(cxl_core->cxlmd, &cxlrs, &num);
+	if (ret || !cxlrs) {
+		kfree(cxlrs);
+		return;
+	}
+
+	WARN_ON(num > 1);
+
+	cxl_core->region.region = cxlrs[0];
+	cxl_core->region.precommitted = true;
 }
 
 int vfio_cxl_core_enable(struct vfio_cxl_core_device *cxl,
@@ -124,6 +147,8 @@ int vfio_cxl_core_enable(struct vfio_cxl_core_device *cxl,
 	ret = enable_cxl(cxl, dvsec, info);
 	if (ret)
 		goto err;
+
+	discover_precommitted_region(cxl);
 
 	return 0;
 
